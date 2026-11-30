@@ -400,25 +400,20 @@ class EntriesExport
      */
     private function produceCsv()
     {
-        return $this->createFileResponse(function ($handle) {
-            fputcsv($handle, ['Title', 'URL', 'Content', 'Tags', 'MIME Type', 'Language', 'Creation date'], ';', '"');
+        return $this->createFileResponse(function (callable $write) {
+            $write($this->toCsvLine(['Title', 'URL', 'Content', 'Tags', 'MIME Type', 'Language', 'Creation date']));
 
             foreach ($this->entries as $entry) {
-                fputcsv(
-                    $handle,
-                    [
-                        $entry->getTitle(),
-                        $entry->getURL(),
-                        // remove new line to avoid crazy results
-                        str_replace(["\r\n", "\r", "\n"], '', $entry->getContent()),
-                        implode(', ', $entry->getTags()->toArray()),
-                        $entry->getMimetype(),
-                        $entry->getLanguage(),
-                        $entry->getCreatedAt()->format('d/m/Y h:i:s'),
-                    ],
-                    ';',
-                    '"'
-                );
+                $write($this->toCsvLine([
+                    $entry->getTitle(),
+                    $entry->getURL(),
+                    // remove new line to avoid crazy results
+                    str_replace(["\r\n", "\r", "\n"], '', $entry->getContent()),
+                    implode(', ', $entry->getTags()->toArray()),
+                    $entry->getMimetype(),
+                    $entry->getLanguage(),
+                    $entry->getCreatedAt()->format('d/m/Y h:i:s'),
+                ]));
             }
         }, 'application/csv', 'csv');
     }
@@ -430,16 +425,16 @@ class EntriesExport
      */
     private function produceJson()
     {
-        return $this->createFileResponse(function ($handle) {
+        return $this->createFileResponse(function (callable $write) {
             $serializer = SerializerBuilder::create()->build();
             $separator = '';
 
-            fwrite($handle, '[');
+            $write('[');
             foreach ($this->entries as $entry) {
-                fwrite($handle, $separator . $serializer->serialize($entry, 'json', SerializationContext::create()->setGroups(['entries_for_user'])));
+                $write($separator . $serializer->serialize($entry, 'json', SerializationContext::create()->setGroups(['entries_for_user'])));
                 $separator = ',';
             }
-            fwrite($handle, ']');
+            $write(']');
         }, 'application/json', 'json');
     }
 
@@ -468,13 +463,13 @@ class EntriesExport
      */
     private function produceTxt()
     {
-        return $this->createFileResponse(function ($handle) {
+        return $this->createFileResponse(function (callable $write) {
             $bar = str_repeat('=', 100);
 
             foreach ($this->entries as $entry) {
                 $html = new Html2Text($entry->getContent(), ['do_links' => 'none', 'width' => 100]);
 
-                fwrite($handle, "\n\n" . $bar . "\n\n" . $entry->getTitle() . "\n\n" . $bar . "\n\n" . $html->getText());
+                $write("\n\n" . $bar . "\n\n" . $entry->getTitle() . "\n\n" . $bar . "\n\n" . $html->getText());
             }
         }, 'text/plain', 'txt');
     }
@@ -489,11 +484,22 @@ class EntriesExport
 
         $path = tempnam(sys_get_temp_dir(), 'wallabag_export');
 
+        $handle = fopen($path, 'w');
+
         try {
-            $handle = fopen($path, 'w');
-            $write($handle);
-            fclose($handle);
+            $write(static function (string $data) use ($handle): void {
+                if (fwrite($handle, $data) !== \strlen($data)) {
+                    throw new \RuntimeException('The export file could not be written completely.');
+                }
+            });
+
+            if (!fclose($handle)) {
+                throw new \RuntimeException('The export file could not be written completely.');
+            }
         } catch (\Throwable $e) {
+            if (\is_resource($handle)) {
+                fclose($handle);
+            }
             unlink($path);
 
             throw $e;
@@ -507,6 +513,17 @@ class EntriesExport
         }
 
         return (new BinaryFileResponse($path, 200, $headers))->deleteFileAfterSend(true);
+    }
+
+    private function toCsvLine(array $fields): string
+    {
+        $handle = fopen('php://memory', 'r+');
+        fputcsv($handle, $fields, ';', '"');
+        rewind($handle);
+        $line = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        return $line;
     }
 
     /**

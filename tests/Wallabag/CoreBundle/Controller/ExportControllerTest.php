@@ -276,7 +276,7 @@ class ExportControllerTest extends WallabagCoreTestCase
         $this->getTestClient();
 
         $repository = $this->getEntityManager()->getRepository(Entry::class);
-        $builder = $repository->getBuilderForAnnotationsByUser($this->getLoggedInUserId());
+        $builder = $repository->getBuilderForAnnotationsByUser($this->getLoggedInUserId())->addOrderBy('e.id', 'DESC');
         $entries = (clone $builder)->getQuery()->getResult();
 
         $annotation = new Annotation($entries[0]->getUser());
