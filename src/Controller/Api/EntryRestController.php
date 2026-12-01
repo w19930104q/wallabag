@@ -91,6 +91,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('LIST_ENTRIES')]
     public function getEntriesExistsAction(Request $request, EntryRepository $entryRepository)
     {
+        $this->validateAuthentication();
         $returnId = (null === $request->query->get('return_id')) ? false : (bool) $request->query->get('return_id');
 
         $hashedUrls = $request->query->all('hashed_urls');
@@ -318,6 +319,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('LIST_ENTRIES')]
     public function getEntriesAction(Request $request, EntryRepository $entryRepository)
     {
+        $this->validateAuthentication();
         $isArchived = (null === $request->query->get('archive')) ? null : (bool) $request->query->get('archive');
         $isStarred = (null === $request->query->get('starred')) ? null : (bool) $request->query->get('starred');
         $isPublic = (null === $request->query->get('public')) ? null : (bool) $request->query->get('public');
@@ -424,6 +426,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('VIEW', subject: 'entry')]
     public function getEntryAction(Request $request, Entry $entry)
     {
+        $this->validateAuthentication();
         $detail = strtolower($request->query->get('detail', 'full'));
 
         if (!\in_array($detail, ['full', 'metadata'], true)) {
@@ -476,10 +479,12 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('VIEW', subject: 'entry')]
     public function getEntryExportAction(Entry $entry, Request $request, EntriesExport $entriesExport)
     {
+        $this->validateAuthentication();
         return $entriesExport
             ->setEntries($entry)
             ->updateTitle('entry')
             ->updateAuthor('entry')
+            ->setUser($this->getUser())
             ->exportAs($request->attributes->get('_format'));
     }
 
@@ -512,6 +517,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('DELETE_ENTRIES')]
     public function deleteEntriesListAction(Request $request, EntryRepository $entryRepository, EventDispatcherInterface $eventDispatcher)
     {
+        $this->validateAuthentication();
         $urls = $request->request->all()['urls'] ?? $request->query->get('urls', '[]');
 
         if (\is_string($urls)) {
@@ -588,6 +594,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('CREATE_ENTRIES')]
     public function postEntriesListAction(Request $request, EntryRepository $entryRepository, EventDispatcherInterface $eventDispatcher, ContentProxy $contentProxy)
     {
+        $this->validateAuthentication();
         $urls = $request->request->all()['urls'] ?? $request->query->get('urls', '[]');
 
         if (\is_string($urls)) {
@@ -789,6 +796,7 @@ class EntryRestController extends WallabagRestController
         EventDispatcherInterface $eventDispatcher,
         ValidatorInterface $validator,
     ) {
+        $this->validateAuthentication();
         $url = $request->request->get('url');
 
         $entry = $entryRepository->findByUrlAndUserId(
@@ -955,6 +963,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('EDIT', subject: 'entry')]
     public function patchEntriesAction(Entry $entry, Request $request, ContentProxy $contentProxy, LoggerInterface $logger, TagsAssigner $tagsAssigner, EventDispatcherInterface $eventDispatcher)
     {
+        $this->validateAuthentication();
         $data = $this->retrieveValueFromRequest($request);
 
         // this is a special case where user want to manually update the entry content
@@ -1026,6 +1035,7 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('RELOAD', subject: 'entry')]
     public function patchEntriesReloadAction(Entry $entry, ContentProxy $contentProxy, LoggerInterface $logger, EventDispatcherInterface $eventDispatcher)
     {
+        $this->validateAuthentication();
         try {
             $contentProxy->updateEntry($entry, $entry->getUrl());
         } catch (\Exception $e) {
@@ -1080,6 +1090,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('DELETE', subject: 'entry')]
     public function deleteEntriesAction(Entry $entry, Request $request, EventDispatcherInterface $eventDispatcher)
     {
+        $this->validateAuthentication();
+
         $expect = $request->query->get('expect', 'entry');
 
         if (!\in_array($expect, ['id', 'entry'], true)) {
@@ -1133,6 +1145,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('LIST_TAGS', subject: 'entry')]
     public function getEntriesTagsAction(Entry $entry)
     {
+        $this->validateAuthentication();
+
         return $this->sendResponse($entry->getTags());
     }
 
@@ -1174,6 +1188,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('TAG', subject: 'entry')]
     public function postEntriesTagsAction(Request $request, Entry $entry, TagsAssigner $tagsAssigner)
     {
+        $this->validateAuthentication();
+
         $tags = $request->request->get('tags', '');
 
         if (!empty($tags)) {
@@ -1224,6 +1240,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('UNTAG', subject: 'entry')]
     public function deleteEntriesTagsAction(Entry $entry, Tag $tag)
     {
+        $this->validateAuthentication();
+
         $entry->removeTag($tag);
 
         $this->entityManager->persist($entry);
@@ -1257,6 +1275,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('DELETE_TAGS')]
     public function deleteEntriesTagsListAction(Request $request, TagRepository $tagRepository, EntryRepository $entryRepository)
     {
+        $this->validateAuthentication();
+
         $list = json_decode($request->query->get('list', '[]'));
 
         if (empty($list)) {
@@ -1323,6 +1343,8 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('CREATE_TAGS')]
     public function postEntriesTagsListAction(Request $request, EntryRepository $entryRepository, TagsAssigner $tagsAssigner)
     {
+        $this->validateAuthentication();
+
         $list = json_decode($request->query->get('list', '[]'));
 
         if (empty($list)) {
