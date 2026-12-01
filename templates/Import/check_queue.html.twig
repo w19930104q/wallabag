@@ -17,3 +17,15 @@
         {{ 'flashes.import.error.rabbit_enabled_not_installed'|trans|raw }}
     </div>
 {% endif %}
+
+{% if trackerSummary is defined and trackerSummary %}
+    <div class="card-panel blue darken-1 white-text">
+        <strong>Import Progress (DB-tracked, survives restarts):</strong>
+        <ul>
+            <li>Pending: {{ trackerSummary.pending|default(0) }}</li>
+            <li>Completed: {{ trackerSummary.completed|default(0) }}</li>
+            <li>Skipped (already exists): {{ trackerSummary.skipped|default(0) }}</li>
+            <li>Errors: {{ trackerSummary.error|default(0) }}</li>
+        </ul>
+    </div>
+{% endif %}

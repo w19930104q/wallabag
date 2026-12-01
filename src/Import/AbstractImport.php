@@ -12,6 +12,8 @@ use Wallabag\Entity\User;
 use Wallabag\Event\EntrySavedEvent;
 use Wallabag\Helper\ContentProxy;
 use Wallabag\Helper\TagsAssigner;
+use Wallabag\Helper\UrlHasher;
+use Wallabag\Repository\ImportMessageTrackerRepository;
 
 abstract class AbstractImport implements LoggerAwareInterface
 {
@@ -28,6 +30,8 @@ abstract class AbstractImport implements LoggerAwareInterface
     protected $importedEntries = 0;
 
     protected $queuedEntries = 0;
+
+    protected ?ImportMessageTrackerRepository $trackerRepository = null;
 
     public function __construct(
         protected EntityManagerInterface $em,
@@ -141,6 +145,11 @@ abstract class AbstractImport implements LoggerAwareInterface
         }
     }
 
+    public function setTrackerRepository(ImportMessageTrackerRepository $trackerRepository): void
+    {
+        $this->trackerRepository = $trackerRepository;
+    }
+
     /**
      * Parse and insert all given entries.
      */
@@ -215,7 +224,31 @@ abstract class AbstractImport implements LoggerAwareInterface
 
             ++$this->queuedEntries;
 
+            // Persist a tracker record so progress survives queue restarts.
+            if ($this->trackerRepository && !empty($importedEntry['url'])) {
+                $hashedUrl = UrlHasher::hashUrl($importedEntry['url']);
+                $existing = $this->trackerRepository->findOneByUserAndHashedUrl(
+                    $this->user->getId(),
+                    $hashedUrl,
+                );
+
+                if (null === $existing) {
+                    $tracker = new \Wallabag\Entity\ImportMessageTracker();
+                    $tracker->setUser($this->user);
+                    $tracker->setHashedUrl($hashedUrl);
+                    $tracker->setUrl($importedEntry['url']);
+                    $tracker->setStatus(\Wallabag\Entity\ImportMessageTracker::STATUS_PENDING);
+                    $tracker->setAttempts(0);
+
+                    $this->em->persist($tracker);
+                }
+            }
+
             $this->producer->publish(json_encode($importedEntry));
+        }
+
+        if ($this->trackerRepository) {
+            $this->em->flush();
         }
     }
 

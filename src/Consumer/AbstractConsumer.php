@@ -12,7 +12,9 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Wallabag\Entity\Entry;
 use Wallabag\Event\EntrySavedEvent;
 use Wallabag\Import\AbstractImport;
+use Wallabag\Helper\UrlHasher;
 use Wallabag\Repository\UserRepository;
+use Wallabag\Repository\ImportMessageTrackerRepository;
 
 abstract class AbstractConsumer
 {
@@ -26,6 +28,7 @@ abstract class AbstractConsumer
         private readonly TokenStorageInterface $tokenStorage,
         private readonly HttpBrowser $browser,
         protected ?LoggerInterface $logger = null,
+        protected ?ImportMessageTrackerRepository $trackerRepository = null,
     ) {
         $this->logger = $logger ?: new NullLogger();
     }
@@ -40,6 +43,26 @@ abstract class AbstractConsumer
     protected function handleMessage($body)
     {
         $storedEntry = json_decode($body, true);
+
+        // Idempotency: check if this message was already processed to completion.
+        // This prevents duplicate processing when messages are re-delivered after
+        // a queue restart (e.g. Redis snapshot restoration).
+        if ($this->trackerRepository && !empty($storedEntry['url'])) {
+            $hashedUrl = UrlHasher::hashUrl($storedEntry['url']);
+            $terminal = $this->trackerRepository->hasTerminalTracker(
+                $storedEntry['userId'],
+                $hashedUrl,
+            );
+
+            if ($terminal) {
+                $this->logger->info('Message already processed, skipping.', [
+                    'url' => $storedEntry['url'],
+                    'userId' => $storedEntry['userId'],
+                ]);
+
+                return true;
+            }
+        }
 
         $user = $this->userRepository->find($storedEntry['userId']);
 
@@ -76,6 +99,22 @@ abstract class AbstractConsumer
             if (null === $entry) {
                 $this->logger->warning('Entry already exists', ['entry' => $storedEntry]);
 
+                // Mark tracker as skipped if it exists.
+                if ($this->trackerRepository && !empty($storedEntry['url'])) {
+                    $hashedUrl = UrlHasher::hashUrl($storedEntry['url']);
+                    $tracker = $this->trackerRepository->findOneByUserAndHashedUrl(
+                        $storedEntry['userId'],
+                        $hashedUrl,
+                    );
+
+                    if ($tracker) {
+                        $tracker->setStatus(\Wallabag\Entity\ImportMessageTracker::STATUS_SKIPPED);
+                        $tracker->incrementAttempts();
+                        $this->em->persist($tracker);
+                        $this->em->flush();
+                    }
+                }
+
                 // return true to skip message
                 return true;
             }
@@ -91,6 +130,22 @@ abstract class AbstractConsumer
                 $this->logger->warning('Unable to save entry', ['entry' => $storedEntry, 'exception' => $e]);
 
                 return false;
+            }
+
+            // Mark tracker as completed.
+            if ($this->trackerRepository && !empty($storedEntry['url'])) {
+                $hashedUrl = UrlHasher::hashUrl($storedEntry['url']);
+                $tracker = $this->trackerRepository->findOneByUserAndHashedUrl(
+                    $storedEntry['userId'],
+                    $hashedUrl,
+                );
+
+                if ($tracker) {
+                    $tracker->setStatus(\Wallabag\Entity\ImportMessageTracker::STATUS_COMPLETED);
+                    $tracker->incrementAttempts();
+                    $this->em->persist($tracker);
+                    $this->em->flush();
+                }
             }
 
             $this->logger->info('Content with url imported! (' . $entry->getUrl() . ')');

@@ -337,58 +337,86 @@ services:
     Wallabag\Import\WallabagV1Import:
         tags:
             -  { name: wallabag.import, alias: wallabag_v1 }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\WallabagV2Import:
         tags:
             -  { name: wallabag.import, alias: wallabag_v2 }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\ElcuratorImport:
         tags:
             -  { name: wallabag.import, alias: elcurator }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\ReadabilityImport:
         tags:
             -  { name: wallabag.import, alias: readability }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\InstapaperImport:
         tags:
             -  { name: wallabag.import, alias: instapaper }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\PinboardImport:
         tags:
             -  { name: wallabag.import, alias: pinboard }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\DeliciousImport:
         tags:
             -  { name: wallabag.import, alias: delicious }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\OmnivoreImport:
         tags:
             -  { name: wallabag.import, alias: omnivore }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\FirefoxImport:
         tags:
             -  { name: wallabag.import, alias: firefox }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\ChromeImport:
         tags:
             -  { name: wallabag.import, alias: chrome }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\ShaarliImport:
         tags:
             -  { name: wallabag.import, alias: shaarli }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\PocketHtmlImport:
         tags:
             -  { name: wallabag.import, alias: pocket_html }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\PocketCsvImport:
         tags:
             -  { name: wallabag.import, alias: pocket_csv }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     Wallabag\Import\UrlListImport:
         tags:
             -  { name: wallabag.import, alias: url_list }
+        calls:
+            - [ setTrackerRepository, [ '@Wallabag\Repository\ImportMessageTrackerRepository' ] ]
 
     # to factorize the proximity and bypass translation for prev & next
     pagerfanta.view.default_wallabag:

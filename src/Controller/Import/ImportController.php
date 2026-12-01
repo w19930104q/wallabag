@@ -10,12 +10,14 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Wallabag\Consumer\RabbitMQConsumerTotalProxy;
 use Wallabag\Controller\AbstractController;
 use Wallabag\Import\ImportChain;
+use Wallabag\Repository\ImportMessageTrackerRepository;
 
 class ImportController extends AbstractController
 {
     public function __construct(
         private readonly RabbitMQConsumerTotalProxy $rabbitMQConsumerTotalProxy,
         private readonly Client $redisClient,
+        private readonly ImportMessageTrackerRepository $trackerRepository,
     ) {
     }
 
@@ -88,11 +90,24 @@ class ImportController extends AbstractController
             }
         }
 
+        // Supplement queue counts with persistent tracker data.
+        $trackerSummary = null;
+        $currentUser = $this->getUser();
+        if ($currentUser) {
+            try {
+                $trackerSummary = $this->trackerRepository->countByUserAndStatus(
+                    $currentUser->getId(),
+                );
+            } catch (\Exception) {
+            }
+        }
+
         return $this->render('Import/check_queue.html.twig', [
             'nbRedisMessages' => $nbRedisMessages,
             'nbRabbitMessages' => $nbRabbitMessages,
             'redisNotInstalled' => $redisNotInstalled,
             'rabbitNotInstalled' => $rabbitNotInstalled,
+            'trackerSummary' => $trackerSummary,
         ]);
     }
 }
