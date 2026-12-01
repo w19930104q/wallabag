@@ -82,16 +82,21 @@ class CleanDuplicatesCommand extends Command
         $entries = $this->entryRepository->findAllEntriesIdAndUrlByUserId($user->getId());
 
         $duplicatesCount = 0;
-        $urls = [];
+        // Map normalized URL → first entry ID (the survivor)
+        $seen = [];
 
         foreach ($entries as $entry) {
             $url = $this->similarUrl($entry['url']);
 
-            /* @var $entry Entry */
-            if (\in_array($url, $urls, true)) {
+            if (isset($seen[$url])) {
                 ++$duplicatesCount;
 
+                $survivor = $this->entryRepository->find($seen[$url]);
                 $entryToDelete = $this->entryRepository->find($entry['id']);
+
+                // Merge tags, annotations, and metadata into the survivor
+                $survivor->mergeFrom($entryToDelete);
+                $this->entityManager->persist($survivor);
 
                 // entry deleted, dispatch event about it!
                 $this->eventDispatcher->dispatch(new EntryDeletedEvent($entryToDelete), EntryDeletedEvent::NAME);
@@ -99,7 +104,7 @@ class CleanDuplicatesCommand extends Command
                 $this->entityManager->remove($entryToDelete);
                 $this->entityManager->flush(); // Flushing at the end of the loop would require the instance not being online
             } else {
-                $urls[] = $entry['url'];
+                $seen[$url] = $entry['id'];
             }
         }
 

@@ -127,7 +127,7 @@ class UrlListImport extends AbstractFileImport
         $entry->setUrl($importedEntry['url']);
 
         // fetch the content (in case of failure, the entry is still saved with its url)
-        $this->fetchContent($entry, $importedEntry['url']);
+        $entry = $this->fetchContent($entry, $importedEntry['url']);
 
         $entry->updateArchived(!empty($importedEntry['is_archived']));
 

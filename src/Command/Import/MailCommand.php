@@ -211,6 +211,19 @@ class MailCommand extends Command
 
                 $entry = new Entry($user);
                 $this->contentProxy->updateEntry($entry, $url);
+
+                // After content fetch resolved the canonical URL, check for an
+                // existing entry with the same resolved URL.
+                $existingEntry = $this->entryRepository->findByHashedUrlAndUserId(
+                    $entry->getHashedUrl(),
+                    $user->getId(),
+                );
+
+                if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+                    $existingEntry->mergeFrom($entry);
+                    $entry = $existingEntry;
+                }
+
                 $this->entityManager->persist($entry);
                 $this->entityManager->flush();
                 $this->eventDispatcher->dispatch(new EntrySavedEvent($entry), EntrySavedEvent::NAME);

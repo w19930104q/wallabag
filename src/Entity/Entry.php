@@ -697,6 +697,43 @@ class Entry
     }
 
     /**
+     * Merge metadata from another entry into this one.
+     * Used when deduplicating entries that share the same resolved URL.
+     */
+    public function mergeFrom(Entry $other): void
+    {
+        // Merge tags (union)
+        foreach ($other->getTags() as $tag) {
+            $this->addTag($tag);
+        }
+
+        // Keep archived if either was archived
+        if ($other->isArchived()) {
+            $this->updateArchived(true);
+        }
+
+        // Keep starred if either was starred
+        if ($other->isStarred()) {
+            $this->updateStar(true);
+        }
+
+        // Keep the higher reading progress
+        if ($other->getReadingTime() > $this->getReadingTime()) {
+            $this->setReadingTime($other->getReadingTime());
+        }
+
+        // Keep public UID if either had one, preferring the surviving entry's
+        if (null === $this->getUid() && null !== $other->getUid()) {
+            $this->setUid($other->getUid());
+        }
+
+        // Merge annotations
+        foreach ($other->getAnnotations() as $annotation) {
+            $this->setAnnotation($annotation);
+        }
+    }
+
+    /**
      * Set previewPicture.
      *
      * @param string|null $previewPicture

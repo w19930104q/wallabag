@@ -719,6 +719,28 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Find an entry by its resolved (canonical) URL hash for deduplication after content fetch.
+     * Excludes the given entry ID so we don't match the caller itself.
+     *
+     * @return Entry|false
+     */
+    public function findByHashedUrlAndUserIdExcluding(string $hashedUrl, int $userId, int $excludeId)
+    {
+        $res = $this->createQueryBuilder('e')
+            ->where('e.hashedUrl = :hashed_url')->setParameter('hashed_url', $hashedUrl)
+            ->andWhere('e.user = :user_id')->setParameter('user_id', $userId)
+            ->andWhere('e.id != :exclude_id')->setParameter('exclude_id', $excludeId)
+            ->getQuery()
+            ->getResult();
+
+        if (\count($res)) {
+            return current($res);
+        }
+
+        return false;
+    }
+
+    /**
      * Returns a random entry, filtering by status.
      *
      * @param int    $userId

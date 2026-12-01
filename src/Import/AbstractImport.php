@@ -125,11 +125,13 @@ abstract class AbstractImport implements LoggerAwareInterface
      * Fetch content from the ContentProxy (using graby).
      * If it fails return the given entry to be saved in all case (to avoid user to loose the content).
      *
-     * @param Entry  $entry   Entry to update
-     * @param string $url     Url to grab content for
-     * @param array  $content An array with AT LEAST keys title, html, url, language & content_type to skip the fetchContent from the url
+     * @param Entry  $entry                Entry to update
+     * @param string $url                  Url to grab content for
+     * @param array  $content              An array with AT LEAST keys title, html, url, language & content_type to skip the fetchContent from the url
+     *
+     * @return Entry The effective entry to use (may be an existing entry if a duplicate was found and merged)
      */
-    protected function fetchContent(Entry $entry, $url, array $content = []): void
+    protected function fetchContent(Entry $entry, $url, array $content = []): Entry
     {
         try {
             $this->contentProxy->updateEntry($entry, $url, $content, $this->disableContentUpdate);
@@ -139,6 +141,20 @@ abstract class AbstractImport implements LoggerAwareInterface
                 'error_msg' => $e->getMessage(),
             ]);
         }
+
+        // After content fetch resolved the canonical URL, check for an
+        // existing entry with the same resolved URL (e.g. same article
+        // saved with different tracking parameters).
+        $existingEntry = $this->em->getRepository(Entry::class)
+            ->findByHashedUrlAndUserId($entry->getHashedUrl(), $this->user->getId());
+
+        if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+            $existingEntry->mergeFrom($entry);
+
+            return $existingEntry;
+        }
+
+        return $entry;
     }
 
     /**

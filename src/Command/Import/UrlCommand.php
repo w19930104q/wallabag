@@ -94,6 +94,18 @@ class UrlCommand extends Command
             return 1;
         }
 
+        // After content fetch resolved the canonical URL, check for an
+        // existing entry with the same resolved URL.
+        $existingEntry = $this->entityManager
+            ->getRepository(Entry::class)
+            ->findByHashedUrlAndUserId($entry->getHashedUrl(), $user->getId());
+
+        if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+            $existingEntry->mergeFrom($entry);
+            $entry = $existingEntry;
+            $output->writeln(\sprintf('URL %s is a duplicate of existing entry, merging.', $url));
+        }
+
         if ($input->getOption('markAsRead')) {
             $entry->updateArchived(true);
         }

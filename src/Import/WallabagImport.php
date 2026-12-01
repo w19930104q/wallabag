@@ -107,7 +107,7 @@ abstract class WallabagImport extends AbstractFileImport
         }
 
         // update entry with content (in case fetching failed, the given entry will be return)
-        $this->fetchContent($entry, $data['url'], $data);
+        $entry = $this->fetchContent($entry, $data['url'], $data);
 
         if (\array_key_exists('tags', $data)) {
             $this->tagsAssigner->assignTagsToEntry(

@@ -54,7 +54,7 @@ class FeedsImport extends AbstractImport
         $entry = new Entry($this->user);
         $entry->setUrl($url);
         $entry->setTitle($importedEntry['title'] ?? null);
-        $this->fetchContent($entry, $url, ['url' => $url, 'title' => $entry->getTitle()]);
+        $entry = $this->fetchContent($entry, $url, ['url' => $url, 'title' => $entry->getTitle()]);
         $publishedAt = $importedEntry['published_at'] ?? null;
 
         if (\is_int($publishedAt)) {

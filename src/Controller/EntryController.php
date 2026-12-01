@@ -209,6 +209,19 @@ class EntryController extends AbstractController
 
             $this->updateEntry($entry);
 
+            // After content fetch resolved the canonical URL, check for
+            // an existing entry with the same resolved URL (e.g. saved
+            // with different tracking parameters).
+            $existingEntry = $this->entryRepository->findByHashedUrlAndUserId(
+                $entry->getHashedUrl(),
+                $this->getUser()->getId(),
+            );
+
+            if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+                $existingEntry->mergeFrom($entry);
+                $entry = $existingEntry;
+            }
+
             $this->entityManager->persist($entry);
             $this->entityManager->flush();
 
@@ -235,15 +248,32 @@ class EntryController extends AbstractController
         $entry = new Entry($this->getUser());
         $entry->setUrl($request->query->get('url'));
 
-        if (false === $this->checkIfEntryAlreadyExists($entry)) {
-            $this->updateEntry($entry);
+        $existingEntry = $this->checkIfEntryAlreadyExists($entry);
 
-            $this->entityManager->persist($entry);
-            $this->entityManager->flush();
-
-            // entry saved, dispatch event about it!
-            $this->eventDispatcher->dispatch(new EntrySavedEvent($entry), EntrySavedEvent::NAME);
+        if (false !== $existingEntry) {
+            return $this->redirectToDefaultHomepage();
         }
+
+        $this->updateEntry($entry);
+
+        // After content fetch resolved the canonical URL, check for
+        // an existing entry with the same resolved URL (e.g. saved
+        // with different tracking parameters).
+        $existingEntry = $this->entryRepository->findByHashedUrlAndUserId(
+            $entry->getHashedUrl(),
+            $this->getUser()->getId(),
+        );
+
+        if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+            $existingEntry->mergeFrom($entry);
+            $entry = $existingEntry;
+        }
+
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        // entry saved, dispatch event about it!
+        $this->eventDispatcher->dispatch(new EntrySavedEvent($entry), EntrySavedEvent::NAME);
 
         return $this->redirectToDefaultHomepage();
     }

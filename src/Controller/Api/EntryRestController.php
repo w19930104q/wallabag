@@ -623,10 +623,27 @@ class EntryRestController extends WallabagRestController
 
             $results[$key]['url'] = $url;
 
+            $isNewEntry = false;
+
             if (false === $entry) {
                 $entry = new Entry($this->getUser());
+                $isNewEntry = true;
 
                 $contentProxy->updateEntry($entry, $url);
+
+                // After content fetch resolved the canonical URL, check
+                // for an existing entry with the same resolved URL.
+                if ($isNewEntry) {
+                    $existingEntry = $entryRepository->findByHashedUrlAndUserId(
+                        $entry->getHashedUrl(),
+                        $this->getUser()->getId(),
+                    );
+
+                    if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+                        $existingEntry->mergeFrom($entry);
+                        $entry = $existingEntry;
+                    }
+                }
             }
 
             $this->entityManager->persist($entry);
@@ -801,6 +818,8 @@ class EntryRestController extends WallabagRestController
             $entry->setUrl($url);
         }
 
+        $isNewEntry = (null === $entry->getId());
+
         $data = $this->retrieveValueFromRequest($request);
 
         try {
@@ -826,6 +845,22 @@ class EntryRestController extends WallabagRestController
         }
 
         $this->applyEntryData($entry, $data, $contentProxy, $tagsAssigner, false);
+
+        // After content fetch resolved the canonical URL, check if another
+        // entry already exists with the same resolved URL (e.g. same article
+        // saved with different tracking parameters). If so, merge and use
+        // the existing entry.
+        if ($isNewEntry) {
+            $existingEntry = $entryRepository->findByHashedUrlAndUserId(
+                $entry->getHashedUrl(),
+                $this->getUser()->getId(),
+            );
+
+            if (false !== $existingEntry && $existingEntry->getId() !== $entry->getId()) {
+                $existingEntry->mergeFrom($entry);
+                $entry = $existingEntry;
+            }
+        }
 
         if (empty($entry->getDomainName())) {
             $contentProxy->setEntryDomainName($entry);
