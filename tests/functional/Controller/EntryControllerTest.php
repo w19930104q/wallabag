@@ -1409,6 +1409,34 @@ class EntryControllerTest extends WallabagTestCase
         $client->getContainer()->get(Config::class)->set('share_public', 0);
     }
 
+    public function testShareEntryStripsDataAttributes(): void
+    {
+        $this->logInAs('admin');
+        $client = $this->getTestClient();
+
+        $client->getContainer()->get(Config::class)->set('share_public', 1);
+
+        $entry = new Entry($this->getLoggedInUser());
+        $entry->setUrl('http://example.com/annotation-leak');
+        $entry->setTitle('Article with annotations');
+        $entry->setContent('<div data-annotation-id="42" data-annotation-user="admin"><p>public article text</p><mark data-annotation-id="43">highlighted secret</mark></div>');
+        $entry->generateUid();
+        $this->getEntityManager()->persist($entry);
+        $this->getEntityManager()->flush();
+
+        $client->restart();
+
+        $crawler = $client->request('GET', '/share/' . $entry->getUid());
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('public article text', $client->getResponse()->getContent());
+        $this->assertStringNotContainsString('data-annotation-id', $client->getResponse()->getContent());
+        $this->assertStringNotContainsString('data-annotation-user', $client->getResponse()->getContent());
+        $this->assertStringContainsString('highlighted secret', $client->getResponse()->getContent());
+
+        $client->getContainer()->get(Config::class)->set('share_public', 0);
+    }
+
     /**
      * @group NetworkCalls
      */
