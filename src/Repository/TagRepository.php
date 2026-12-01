@@ -21,6 +21,16 @@ class TagRepository extends ServiceEntityRepository
         parent::__construct($registry, Tag::class);
     }
 
+    public function countAllEntriesByTag(Tag $tag): int
+    {
+        return (int) $this->createQueryBuilder('t')
+            ->select('count(e.id)')
+            ->leftJoin('t.entries', 'e')
+            ->where('t.id = :tagId')->setParameter('tagId', $tag->getId())
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     /**
      * Count all tags per user.
      *

@@ -89,7 +89,7 @@ class TagController extends AbstractController
      */
     #[Route(path: '/remove-tag/{entry}/{tag}', name: 'remove_tag', methods: ['POST'], requirements: ['entry' => '\d+', 'tag' => '\d+'])]
     #[IsGranted('UNTAG', subject: 'entry')]
-    public function removeTagFromEntry(Request $request, Entry $entry, Tag $tag)
+    public function removeTagFromEntry(Request $request, Entry $entry, Tag $tag, TagRepository $tagRepository)
     {
         if (!$this->isCsrfTokenValid('remove-tag', $request->request->get('token'))) {
             throw new BadRequestHttpException('Bad CSRF token.');
@@ -98,8 +98,8 @@ class TagController extends AbstractController
         $entry->removeTag($tag);
         $this->entityManager->flush();
 
-        // remove orphan tag in case no entries are associated to it
-        if (0 === \count($tag->getEntries()) && $this->security->isGranted('DELETE', $tag)) {
+        // remove orphan tag in case no entries are associated to it (across ALL users)
+        if (0 === $tagRepository->countAllEntriesByTag($tag) && $this->security->isGranted('DELETE', $tag)) {
             $this->entityManager->remove($tag);
             $this->entityManager->flush();
         }
@@ -287,18 +287,16 @@ class TagController extends AbstractController
     #[Route(path: '/tag/delete/{slug}', name: 'tag_delete', methods: ['POST'])]
     #[ParamConverter('tag', options: ['mapping' => ['slug' => 'slug']])]
     #[IsGranted('DELETE', subject: 'tag')]
-    public function removeTagAction(Tag $tag, Request $request, EntryRepository $entryRepository)
+    public function removeTagAction(Tag $tag, Request $request, EntryRepository $entryRepository, TagRepository $tagRepository)
     {
         if (!$this->isCsrfTokenValid('tag-delete', $request->request->get('token'))) {
             throw new BadRequestHttpException('Bad CSRF token.');
         }
 
-        foreach ($tag->getEntriesByUserId($this->getUser()->getId()) as $entry) {
-            $entryRepository->removeTag($this->getUser()->getId(), $tag);
-        }
+        $entryRepository->removeTag($this->getUser()->getId(), $tag);
 
-        // remove orphan tag in case no entries are associated to it
-        if (0 === \count($tag->getEntries())) {
+        // remove orphan tag in case no entries are associated to it (across ALL users)
+        if (0 === $tagRepository->countAllEntriesByTag($tag)) {
             $this->entityManager->remove($tag);
             $this->entityManager->flush();
         }

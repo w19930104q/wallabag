@@ -80,7 +80,7 @@ class TagRestController extends WallabagRestController
 
         $entryRepository->removeTag($this->getUser()->getId(), $tag);
 
-        $this->cleanOrphanTag($tag);
+        $this->cleanOrphanTag($tag, $tagRepository);
 
         $json = $this->serializer->serialize($tag, 'json');
 
@@ -126,7 +126,7 @@ class TagRestController extends WallabagRestController
 
         $entryRepository->removeTags($this->getUser()->getId(), $tags);
 
-        $this->cleanOrphanTag($tags);
+        $this->cleanOrphanTag($tags, $tagRepository);
 
         $json = $this->serializer->serialize($tags, 'json');
 
@@ -170,7 +170,7 @@ class TagRestController extends WallabagRestController
 
         $entryRepository->removeTag($this->getUser()->getId(), $tag);
 
-        $this->cleanOrphanTag($tag);
+        $this->cleanOrphanTag($tag, $tagRepository);
 
         $json = $this->serializer->serialize($tag, 'json');
 
@@ -182,14 +182,14 @@ class TagRestController extends WallabagRestController
      *
      * @param Tag|array $tags
      */
-    private function cleanOrphanTag($tags): void
+    private function cleanOrphanTag($tags, TagRepository $tagRepository): void
     {
         if (!\is_array($tags)) {
             $tags = [$tags];
         }
 
         foreach ($tags as $tag) {
-            if (0 === \count($tag->getEntries())) {
+            if (0 === $tagRepository->countAllEntriesByTag($tag)) {
                 $this->entityManager->remove($tag);
             }
         }

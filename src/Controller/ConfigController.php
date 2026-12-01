@@ -799,9 +799,9 @@ class ConfigController extends AbstractController
 
         $this->entryRepository->removeTags($userId, $tags);
 
-        // cleanup orphan tags
+        // cleanup orphan tags (across ALL users)
         foreach ($tags as $tag) {
-            if (0 === \count($tag->getEntries())) {
+            if (0 === $this->tagRepository->countAllEntriesByTag($tag)) {
                 $this->entityManager->remove($tag);
             }
         }
